@@ -403,9 +403,15 @@ func (w Win32) Normalize(s string) string {
 // data in ~/AppData/Local/Temp seems to be subject to this treatment. However, I'm concerned that
 // Go will eventually change the meaning of os.UserCacheDir(), so we're just doing what it
 // does internaly (read the %LocalAppData% environment variable).
+//
+// As on other platforms, a home directory given on the command line, in the config
+// file or via FOKS_HOME takes precedence, so that several agents can run side by side.
 func (w Win32) foksDir() (string, error) {
 
-	dir := os.Getenv("LocalAppData")
+	dir := w.getHome()
+	if dir == "" {
+		dir = w.getenv("LocalAppData")
+	}
 	if dir == "" {
 		return "", core.HomeError("%LocalAppData% is not defined; cannot find home directory")
 	}
