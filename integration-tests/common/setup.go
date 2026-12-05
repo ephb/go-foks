@@ -215,6 +215,14 @@ func Compose(h1 cleanupHook, h2 cleanupHook) cleanupHook {
 	}
 }
 
+// dbContainerID is the Docker container of the test database, once
+// launchDatabase has started it.
+var dbContainerID string
+
+// DBContainerID names the test database's container, for a test that
+// pauses it to make the servers hang ("" before the database is up).
+func DBContainerID() string { return dbContainerID }
+
 func launchDatabase(
 	m shared.MetaContext,
 	dbs shared.ManageDBsConfig,
@@ -254,6 +262,7 @@ func launchDatabase(
 	retFn := func() error {
 		return postgres.Terminate(context.Background())
 	}
+	dbContainerID = postgres.GetContainerID()
 	p, err := postgres.MappedPort(m.Ctx(), "5432")
 	if err != nil {
 		return retFn, err
