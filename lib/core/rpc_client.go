@@ -501,6 +501,11 @@ func (c *RpcClient) Call2(ctx context.Context, method rpc.Methoder, arg interfac
 		ctx, canc = context.WithTimeout(ctx, c.opts.Timeout)
 		defer canc()
 	}
+	if d, ok := RPCDeadline(ctx); ok {
+		var canc func()
+		ctx, canc = context.WithTimeout(ctx, d)
+		defer canc()
+	}
 
 	gcli, err := c.ConnectCli(ctx)
 	if err != nil {
@@ -515,6 +520,26 @@ func (c *RpcClient) Call2(ctx context.Context, method rpc.Methoder, arg interfac
 	}
 
 	return err
+}
+
+type rpcDeadlineKey struct{}
+
+// WithRPCDeadline returns a context under which each call an RpcClient makes
+// (the connect included) gets at most d of its own. Only the call gives up:
+// the returned context does not expire with it, so what the caller falls back
+// on after the transport error (a cache, the outbox) still has a live context
+// to read and write the local database with. One deadline on the whole
+// operation cannot do that: with a server that accepts the connection and
+// never answers, the first call uses all of it and every local step after it
+// fails too.
+func WithRPCDeadline(ctx context.Context, d time.Duration) context.Context {
+	return context.WithValue(ctx, rpcDeadlineKey{}, d)
+}
+
+// RPCDeadline is the per-call deadline WithRPCDeadline put on ctx, if any.
+func RPCDeadline(ctx context.Context) (time.Duration, bool) {
+	d, ok := ctx.Value(rpcDeadlineKey{}).(time.Duration)
+	return d, ok && d > 0
 }
 
 func (c *RpcClient) Transport(ctx context.Context) (rpc.Transporter, error) {
