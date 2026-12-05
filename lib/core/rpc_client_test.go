@@ -13,6 +13,7 @@ import (
 	"os"
 	"sort"
 	"testing"
+	"time"
 
 	lcl "github.com/foks-proj/go-foks/proto/lcl"
 	proto "github.com/foks-proj/go-foks/proto/lib"
@@ -344,4 +345,39 @@ func TestRpcIdleAfterReset(t *testing.T) {
 	clock.Advance(opts.PollInterval * 2)
 	<-idleDisconnectCh
 	require.Nil(t, gcli.cm.xp)
+}
+
+// A server that takes the call and never answers: under WithRPCDeadline the
+// call gives up after its own deadline with a transport error, and the
+// caller's context is still alive for whatever it falls back on.
+func TestRpcDeadlinePerCall(t *testing.T) {
+	srv := testServer{cl: clockwork.NewFakeClock()} // Slow never returns
+	srv.start(t)
+	defer srv.stop(t)
+	m := newRpcLogMetaContext()
+	gcli := NewRpcClient(m, proto.TCPAddr(srv.connectTo), srv.tlsConfig.RootCAs, nil, nil)
+	defer gcli.Shutdown()
+	cli := lcl.TestLibsClient{Cli: gcli, ErrorUnwrapper: StatusToError}
+
+	_, ok := RPCDeadline(context.Background())
+	require.False(t, ok)
+
+	ctx := WithRPCDeadline(context.Background(), 300*time.Millisecond)
+	d, ok := RPCDeadline(ctx)
+	require.True(t, ok)
+	require.Equal(t, 300*time.Millisecond, d)
+
+	start := time.Now()
+	_, err := cli.Slow(ctx, lcl.SlowArg{X: 1, Wait: proto.ExportDurationMilli(time.Hour)})
+	took := time.Since(start)
+	require.Error(t, err)
+	require.True(t, IsTransportError(err), "%T %v", err, err)
+	require.Less(t, took, 5*time.Second)
+	require.GreaterOrEqual(t, took, 250*time.Millisecond)
+	require.NoError(t, ctx.Err(), "only the call gave up")
+
+	// The connection is still good for a call that is answered.
+	res, err := cli.Fast(ctx, 1)
+	require.NoError(t, err)
+	require.Equal(t, int64(2), res)
 }
