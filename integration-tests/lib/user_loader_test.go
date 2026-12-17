@@ -299,10 +299,17 @@ func (w *TestEnvWrapper) newClientMetaContextAtHome(
 		tmp, err := os.MkdirTemp("", "foks_agent_test_")
 		require.NoError(t, err)
 		w.pushShutdownHook(func() {
+			// Close the client's databases first: Windows does not
+			// remove a file that is open.
+			cm.Shutdown()
 			err := os.RemoveAll(tmp)
 			require.NoError(t, err)
 		})
 		home = tmp
+	} else {
+		// The caller's home is usually a t.TempDir(), which the test removes
+		// when it ends. This cleanup runs before that one.
+		t.Cleanup(cm.Shutdown)
 	}
 
 	// Make sure that the test env and the client's meta data

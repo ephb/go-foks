@@ -130,6 +130,23 @@ func (d *DBs) Nuke(context context.Context, which DbType, file string) error {
 	return os.Remove(file)
 }
 
+// Close closes every database that is open. The files are free afterwards,
+// which matters on Windows, where an open file cannot be removed. A later Get
+// opens its database again.
+func (d *DBs) Close() error {
+	d.Lock()
+	defer d.Unlock()
+	var ret error
+	for which, db := range d.dbs {
+		err := db.db.Close()
+		if err != nil && ret == nil {
+			ret = err
+		}
+		delete(d.dbs, which)
+	}
+	return ret
+}
+
 func (d *DBs) Get(ctx context.Context, which DbType, file string, opts string, log core.ThinLogger) (*DB, error) {
 	d.Lock()
 	defer d.Unlock()

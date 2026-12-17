@@ -47,7 +47,10 @@ func makeCliMetaContext(t *testing.T) (libclient.MetaContext, func()) {
 	cm.G().Cfg().TestDisableSecretKeyEncryption()
 	err = cm.Configure()
 	require.NoError(t, err)
-	return cm, func() { os.RemoveAll(tmp) }
+	return cm, func() {
+		cm.Shutdown()
+		os.RemoveAll(tmp)
+	}
 }
 
 func makeProbe(t *testing.T, env *common.TestEnv, sm shared.MetaContext, cm libclient.MetaContext, poke bool) *chains.Probe {
