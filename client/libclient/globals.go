@@ -282,6 +282,8 @@ func (g *GlobalContext) Shutdown() {
 	g.Lock()
 	defer g.Unlock()
 	_ = g.log.Sync()
+	// The databases are closed last, after the hooks, which may still use them.
+	defer func() { _ = g.dbs.Close() }()
 	hook := g.shutdownHook
 	if hook == nil {
 		return
