@@ -10,9 +10,9 @@ import (
 	"crypto/x509"
 	"sync"
 
+	"github.com/foks-proj/go-foks/client/libyubi/piv"
 	"github.com/foks-proj/go-foks/lib/core"
 	proto "github.com/foks-proj/go-foks/proto/lib"
-	"github.com/go-piv/piv-go/v2/piv"
 )
 
 type BusBase struct {
