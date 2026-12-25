@@ -7,7 +7,7 @@
 // team management over chatd's wire (PLAN-chat items 51-53): declining a
 // join request, changing a member's role and removing a member.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdTeams
 
 package cli
@@ -162,7 +162,7 @@ func TestChatdTeams(t *testing.T) {
 	if r.kbBin == "" {
 		return
 	}
-	// The same through kb: reject, role, remove.
+	// The same through cfk: reject, role, remove.
 	r.requestJoin(t, team)
 	out := r.kb(t, r.alice, "team", "reject", teamNm, r.bobNm)
 	require.Contains(t, out, "Declined "+r.bobNm)
@@ -173,9 +173,9 @@ func TestChatdTeams(t *testing.T) {
 	require.Contains(t, out, r.bobNm+" is now admin in "+teamNm)
 	merklePoke(t)
 	require.Equal(t, "admin", teamRoles(r.alice, team)[bob])
-	// kb team api (PLAN-chat 62): keybase's shape over the same ops.
+	// cfk team api (PLAN-chat 62): keybase's shape over the same ops.
 	out = kbRun(t, r.kbBin, r.alice, `{"method": "list-team-memberships", "params": {"options": {"team": "`+teamNm+`"}}}`, "team", "api")
-	t.Logf("kb team api: %s", out)
+	t.Logf("cfk team api: %s", out)
 	require.Contains(t, out, `"admins":[{"status":0,"username":"`+r.bobNm+`"}]`)
 	out = r.kb(t, r.alice, "team", "api", "-m", `{"method": "edit-member", "params": {"options": {"team": "`+teamNm+`", "username": "`+r.bobNm+`", "role": "writer"}}}`)
 	require.Contains(t, out, `{"result":{}}`)
@@ -187,10 +187,10 @@ func TestChatdTeams(t *testing.T) {
 	_, still = teamRoles(r.alice, team)[bob]
 	require.False(t, still)
 
-	// kb chat export (PLAN-chat 100): the whole default channel, oldest
+	// cfk chat export (PLAN-chat 100): the whole default channel, oldest
 	// first, with the system lines chatd posted above.
 	out = r.kb(t, r.alice, "chat", "export", teamNm)
-	t.Logf("kb chat export:\n%s", out)
+	t.Logf("cfk chat export:\n%s", out)
 	require.Contains(t, out, "* "+r.aliceNm+" removed "+r.bobNm)
 	require.Contains(t, out, ": before")
 	out = r.kb(t, r.alice, "chat", "export", teamNm, "--json")

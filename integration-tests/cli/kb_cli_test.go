@@ -4,10 +4,10 @@
 // Licensed under the MIT License. See LICENSE in the project root for details.
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
-// drives chat-foks's Rust `kb` CLI against a real chatd on the test server.
-// Build kb first (cargo build --release -p kb-cli in chat-foks/clients), then:
+// drives chat-foks's Rust `cfk` CLI against a real chatd on the test server.
+// Build cfk first (cargo build --release -p kb-cli in chat-foks/clients), then:
 //
-//	KB_BIN=<path to kb> go test -tags chatfoks ./integration-tests/cli -run TestKbCLIAgainstChatd
+//	KB_BIN=<path to cfk> go test -tags chatfoks ./integration-tests/cli -run TestKbCLIAgainstChatd
 
 package cli
 
@@ -24,7 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// kb runs the kb CLI against chatd c and returns stdout. It fails the test
+// cfk runs the cfk CLI against chatd c and returns stdout. It fails the test
 // on a non-zero exit unless wantFail is set.
 func kbRun(t *testing.T, bin string, c *chatdClient, stdin string, args ...string) string {
 	t.Helper()
@@ -40,7 +40,7 @@ func kbRun(t *testing.T, bin string, c *chatdClient, stdin string, args ...strin
 	cmd.Stdout = &out
 	cmd.Stderr = &errOut
 	err := cmd.Run()
-	require.NoError(t, err, "kb %v failed\nstdout: %s\nstderr: %s", args, out.String(), errOut.String())
+	require.NoError(t, err, "cfk %v failed\nstdout: %s\nstderr: %s", args, out.String(), errOut.String())
 	return out.String()
 }
 
@@ -55,7 +55,7 @@ func threadBodies(v lcl.RTThreadView) []string {
 func TestKbCLIAgainstChatd(t *testing.T) {
 	bin := os.Getenv("KB_BIN")
 	if bin == "" {
-		t.Skip("set KB_BIN to the kb CLI binary to run this test")
+		t.Skip("set KB_BIN to the cfk CLI binary to run this test")
 	}
 
 	stopper := runMerkleActivePoker(t)
@@ -71,55 +71,55 @@ func TestKbCLIAgainstChatd(t *testing.T) {
 	setVHostOpenViewership(t, bob)
 	bobName := string(getActiveUser(t, bob).Info.Username.NameUtf8)
 
-	// alice is chatd, signed up over the wire; from here on only kb talks
+	// alice is chatd, signed up over the wire; from here on only cfk talks
 	// to it (besides this test's own event subscription).
 	aliceCfg := newTestAgent(t)
 	c := startChatdFresh(t, aliceCfg.cfgFlags)
 	c.ok("subscribe", map[string]any{"app": 1}, nil)
 	rnd := strings.ToLower(fsRandomString(t, 6))
 	aliceName := "alice_" + rnd
-	c.signupOverWire(vh.Addr, aliceName, "kb device")
+	c.signupOverWire(vh.Addr, aliceName, "cfk device")
 	c.event("user_changed", 10*time.Second)
 	merklePoke(t)
 	merklePoke(t)
 
-	// kb status
+	// cfk status
 	out := kbRun(t, bin, c, "", "status")
-	require.Contains(t, out, aliceName, "kb status: %s", out)
+	require.Contains(t, out, aliceName, "cfk status: %s", out)
 
-	// kb team create / ls / add / members
+	// cfk team create / ls / add / members
 	teamName := "kt_" + rnd
 	kbRun(t, bin, c, "", "team", "create", teamName)
 	merklePoke(t)
 	out = kbRun(t, bin, c, "", "team", "ls")
-	require.Contains(t, out, teamName, "kb team ls: %s", out)
+	require.Contains(t, out, teamName, "cfk team ls: %s", out)
 	kbRun(t, bin, c, "", "team", "add", teamName, bobName)
 	merklePoke(t)
 	out = kbRun(t, bin, c, "", "team", "members", teamName)
-	require.Contains(t, out, bobName, "kb team members: %s", out)
+	require.Contains(t, out, bobName, "cfk team members: %s", out)
 
-	// kb chat send (argument and stdin) / read in the team's default channel
-	kbRun(t, bin, c, "", "chat", "send", teamName, "hello", "team", "from", "kb")
-	kbRun(t, bin, c, "piped body from kb\n", "chat", "send", teamName)
+	// cfk chat send (argument and stdin) / read in the team's default channel
+	kbRun(t, bin, c, "", "chat", "send", teamName, "hello", "team", "from", "cfk")
+	kbRun(t, bin, c, "piped body from cfk\n", "chat", "send", teamName)
 	out = kbRun(t, bin, c, "", "chat", "read", teamName, "-n", "10")
-	require.Contains(t, out, "hello team from kb", "kb chat read: %s", out)
-	require.Contains(t, out, "piped body from kb", "kb chat read: %s", out)
+	require.Contains(t, out, "hello team from cfk", "cfk chat read: %s", out)
+	require.Contains(t, out, "piped body from cfk", "cfk chat read: %s", out)
 
-	// kb chat dm, then bob reads it with the foks CLI
-	kbRun(t, bin, c, "", "chat", "dm", bobName, "-m", "hi bob, from kb")
+	// cfk chat dm, then bob reads it with the foks CLI
+	kbRun(t, bin, c, "", "chat", "dm", bobName, "-m", "hi bob, from cfk")
 	merklePoke(t)
 	var thread lcl.RTThreadView
 	bob.runCmdToJSON(t, &thread, "rt", "read", "--adhoc", aliceName)
-	require.Contains(t, threadBodies(thread), "hi bob, from kb")
+	require.Contains(t, threadBodies(thread), "hi bob, from cfk")
 
-	// bob replies; kb chat ls shows the DM, kb chat api reads the reply
+	// bob replies; cfk chat ls shows the DM, cfk chat api reads the reply
 	// the way the OpenCode plugin does.
 	c.drainEvents()
 	bob.runCmd(t, nil, "rt", "send", "--adhoc", aliceName, "hi alice, from bob")
 	c.event("inbox_changed", 60*time.Second)
 
 	out = kbRun(t, bin, c, "", "chat", "ls")
-	require.Contains(t, out, bobName, "kb chat ls: %s", out)
+	require.Contains(t, out, bobName, "cfk chat ls: %s", out)
 
 	dmConv := aliceName + "," + bobName
 	req := `{"method":"read","params":{"options":{"channel":{"name":"` + dmConv +
@@ -140,24 +140,24 @@ func TestKbCLIAgainstChatd(t *testing.T) {
 		} `json:"result"`
 		Error any `json:"error"`
 	}
-	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(out)), &apiRes), "kb chat api output: %s", out)
-	require.Nil(t, apiRes.Error, "kb chat api: %s", out)
+	require.NoError(t, json.Unmarshal([]byte(strings.TrimSpace(out)), &apiRes), "cfk chat api output: %s", out)
+	require.Nil(t, apiRes.Error, "cfk chat api: %s", out)
 	var bodies []string
 	for _, m := range apiRes.Result.Messages {
 		bodies = append(bodies, m.Msg.Content.Text.Body)
 	}
-	require.Contains(t, bodies, "hi alice, from bob", "kb chat api read: %s", out)
+	require.Contains(t, bodies, "hi alice, from bob", "cfk chat api read: %s", out)
 
-	// kb chat api send, then bob sees it
+	// cfk chat api send, then bob sees it
 	req = `{"method":"send","params":{"options":{"channel":{"name":"` + dmConv +
-		`","members_type":"impteamnative"},"message":{"body":"sent via kb chat api"}}}}`
+		`","members_type":"impteamnative"},"message":{"body":"sent via cfk chat api"}}}}`
 	out = kbRun(t, bin, c, req, "chat", "api")
-	require.NotContains(t, out, `"error"`, "kb chat api send: %s", out)
+	require.NotContains(t, out, `"error"`, "cfk chat api send: %s", out)
 	bob.runCmdToJSON(t, &thread, "rt", "read", "--adhoc", aliceName)
-	require.Contains(t, threadBodies(thread), "sent via kb chat api")
+	require.Contains(t, threadBodies(thread), "sent via cfk chat api")
 }
 
-// kbRunCode runs the kb CLI against chatd c and returns stdout, stderr and
+// kbRunCode runs the cfk CLI against chatd c and returns stdout, stderr and
 // the exit code, without failing the test on a non-zero exit.
 func kbRunCode(t *testing.T, bin string, c *chatdClient, stdin string, args ...string) (string, string, int) {
 	t.Helper()
@@ -174,19 +174,19 @@ func kbRunCode(t *testing.T, bin string, c *chatdClient, stdin string, args ...s
 	code := 0
 	if err != nil {
 		exitErr, ok := err.(*exec.ExitError)
-		require.True(t, ok, "kb %v: %v", args, err)
+		require.True(t, ok, "cfk %v: %v", args, err)
 		code = exitErr.ExitCode()
 	}
 	return out.String(), errOut.String(), code
 }
 
-// TestKbCLILogin drives kb login/unlock/logout/status against a chatd with
+// TestKbCLILogin drives cfk login/unlock/logout/status against a chatd with
 // two accounts, one of them passphrase-protected (FOKS passphrase key
 // storage), across a chatd restart.
 func TestKbCLILogin(t *testing.T) {
 	bin := os.Getenv("KB_BIN")
 	if bin == "" {
-		t.Skip("set KB_BIN to the kb CLI binary to run this test")
+		t.Skip("set KB_BIN to the cfk CLI binary to run this test")
 	}
 	stopper := runMerkleActivePoker(t)
 	defer stopper()
@@ -199,34 +199,34 @@ func TestKbCLILogin(t *testing.T) {
 	alice, bob := "alice_"+rnd, "bob_"+rnd
 	pp := "kb-pp-" + rnd
 
-	// Nothing yet: exit 5, "kb signup".
+	// Nothing yet: exit 5, "cfk signup".
 	out, _, code := kbRunCode(t, bin, c, "", "status")
-	require.Equal(t, 5, code, "kb status on an empty home: %s", out)
-	require.Contains(t, out, "run `kb signup`")
+	require.Equal(t, 5, code, "cfk status on an empty home: %s", out)
+	require.Contains(t, out, "run `cfk signup`")
 
 	c.signupPassphrase = pp
-	c.signupOverWire(vh.Addr, alice, "kb device")
+	c.signupOverWire(vh.Addr, alice, "cfk device")
 	merklePoke(t)
 	c.signupPassphrase = "" // bob has no passphrase
-	c.signupOverWire(vh.Addr, bob, "kb device")
+	c.signupOverWire(vh.Addr, bob, "cfk device")
 	merklePoke(t)
 
 	out = kbRun(t, bin, c, "", "status")
 	require.Contains(t, out, "user:    "+bob+"@")
 
-	// kb logout; kb status lists both accounts, exit 5.
+	// cfk logout; cfk status lists both accounts, exit 5.
 	out = kbRun(t, bin, c, "", "logout")
 	require.Contains(t, out, "Logged out "+bob)
 	out, _, code = kbRunCode(t, bin, c, "", "status")
-	require.Equal(t, 5, code, "kb status logged out: %s", out)
+	require.Equal(t, 5, code, "cfk status logged out: %s", out)
 	require.Contains(t, out, "logged out")
 	require.Contains(t, out, alice+"@")
 	require.Contains(t, out, bob+"@")
 	_, errOut, code := kbRunCode(t, bin, c, "", "team", "ls")
 	require.Equal(t, 5, code)
-	require.Contains(t, errOut, "kb login")
+	require.Contains(t, errOut, "cfk login")
 
-	// kb login alice with a wrong passphrase: exit 1, alice active and
+	// cfk login alice with a wrong passphrase: exit 1, alice active and
 	// locked (exit 8).
 	_, errOut, code = kbRunCode(t, bin, c, "wrong\n", "login", alice, "--passphrase-stdin")
 	require.Equal(t, 1, code, "wrong passphrase: %s", errOut)
@@ -234,11 +234,11 @@ func TestKbCLILogin(t *testing.T) {
 	require.NotContains(t, errOut, pp)
 	out, _, code = kbRunCode(t, bin, c, "", "status")
 	require.Equal(t, 8, code, "locked: %s", out)
-	require.Contains(t, out, "locked:  passphrase - run `kb unlock`")
+	require.Contains(t, out, "locked:  passphrase - run `cfk unlock`")
 	_, errOut, code = kbRunCode(t, bin, c, "", "chat", "ls")
 	require.Equal(t, 8, code, "chat ls while locked: %s", errOut)
 
-	// Without --passphrase-stdin and without a terminal, kb refuses.
+	// Without --passphrase-stdin and without a terminal, cfk refuses.
 	_, errOut, code = kbRunCode(t, bin, c, pp+"\n", "unlock")
 	require.NotEqual(t, 0, code)
 	require.Contains(t, errOut, "--passphrase-stdin")
@@ -275,14 +275,14 @@ func TestKbCLILogin(t *testing.T) {
 	require.NotContains(t, out, "locked:")
 }
 
-// TestKbCLISignupFlags runs `kb signup` with every answer given as a flag,
+// TestKbCLISignupFlags runs `cfk signup` with every answer given as a flag,
 // the way chat-foks's deploy smoke check (deploy/hetzner/smoke.sh) does.
 // chatd decides the prompt order (this host asks no invite code), so the
 // flags answer by prompt kind; nothing is read from the terminal.
 func TestKbCLISignupFlags(t *testing.T) {
 	bin := os.Getenv("KB_BIN")
 	if bin == "" {
-		t.Skip("set KB_BIN to the kb CLI binary to run this test")
+		t.Skip("set KB_BIN to the cfk CLI binary to run this test")
 	}
 	vh := vHost(t, 4)
 	cfg := newTestAgent(t)
@@ -293,5 +293,5 @@ func TestKbCLISignupFlags(t *testing.T) {
 	kbRun(t, bin, c, "", "signup", "--server", string(vh.Addr), "--invite-code", invite,
 		"--email", name+"@example.com", "--username", name, "--device-name", "ci-smoke", "--no-passphrase")
 	out := kbRun(t, bin, c, "", "status")
-	require.Contains(t, out, name, "kb status: %s", out)
+	require.Contains(t, out, name, "cfk status: %s", out)
 }

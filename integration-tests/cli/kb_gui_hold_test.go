@@ -5,7 +5,7 @@
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
 // is not a test that asserts anything: it is an opt-in rig for driving the
-// kb-gui desktop client against a real chatd and test server, by hand or by
+// chat-foks desktop client against a real chatd and test server, by hand or by
 // UI automation. It is skipped unless KB_GUI_HOLD names a control directory:
 //
 //	KB_GUI_HOLD=C:\tmp\hold go test -tags chatfoks ./integration-tests/cli \
@@ -38,7 +38,7 @@
 //	logout         log alice's chatd out over the wire
 //	bob-chatd      body "name": start a second chatd and sign "name" up on
 //	               it; .out has its KB_CHATD_SOCKET and KB_CHATD_TOKEN_FILE,
-//	               for driving that user with the kb CLI
+//	               for driving that user with the cfk CLI
 //	poke           a merkle poke (after team changes)
 //	done           tear everything down and pass
 //
@@ -127,7 +127,7 @@ func holdJSON(a *testAgent, args ...string) (string, error) {
 func TestKbGUIHold(t *testing.T) {
 	dir := os.Getenv("KB_GUI_HOLD")
 	if dir == "" {
-		t.Skip("set KB_GUI_HOLD to a control directory to run the kb-gui rig")
+		t.Skip("set KB_GUI_HOLD to a control directory to run the chat-foks rig")
 	}
 	require.NoError(t, os.MkdirAll(dir, 0o700))
 	minutes := 60
@@ -154,7 +154,7 @@ func TestKbGUIHold(t *testing.T) {
 	require.NoError(t, err)
 
 	// alice: chatd on an empty home of its own (as startChatdFresh), but no
-	// client here: kb-gui does the hello, signup and everything else.
+	// client here: chat-foks does the hello, signup and everything else.
 	aliceCfg := newTestAgentWithOpts(t, agentOpts{
 		defaultKeyEncryptionMode: os.Getenv("KB_GUI_HOLD_ENC"),
 	})
@@ -181,7 +181,7 @@ func TestKbGUIHold(t *testing.T) {
 	info := fmt.Sprintf("KB_CHATD_SOCKET=tcp://%s\nKB_CHATD_TOKEN_FILE=%s\nSERVER=%s\nINVITE=%s\nBOB=%s\nCHATD_LOG=%s\n",
 		addr, h.tokenFile, vh.Addr, invite, bobName, h.logPath)
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "info.txt"), []byte(info), 0o600))
-	t.Logf("kb-gui rig ready:\n%s", info)
+	t.Logf("chat-foks rig ready:\n%s", info)
 
 	// take returns the body of a command file and deletes it.
 	take := func(name string) (string, bool) {
@@ -238,7 +238,7 @@ func TestKbGUIHold(t *testing.T) {
 			name, pp := two(body)
 			c := dialChatd(t, addr, h.tokenFile)
 			c.signupPassphrase = pp
-			c.signupOverWire(vh.Addr, name, "kb-gui rig")
+			c.signupOverWire(vh.Addr, name, "chat-foks rig")
 			c.close()
 			merklePoke(t)
 			result("signup", "signed up "+name)
@@ -251,7 +251,7 @@ func TestKbGUIHold(t *testing.T) {
 		}
 		if body, ok := take("bob-chatd"); ok {
 			// A second chatd ("bob2", any name), signed up over the wire, for
-			// driving the other side with the kb CLI (reactions, invites).
+			// driving the other side with the cfk CLI (reactions, invites).
 			bobCfg := newTestAgent(t)
 			b := startChatdAt(t, bobCfg.cfgFlags, t.TempDir())
 			b.signupOverWire(vh.Addr, body, "rig bob2")
@@ -268,5 +268,5 @@ func TestKbGUIHold(t *testing.T) {
 		}
 		time.Sleep(250 * time.Millisecond)
 	}
-	t.Fatalf("kb-gui rig timed out after %d minutes", minutes)
+	t.Fatalf("chat-foks rig timed out after %d minutes", minutes)
 }

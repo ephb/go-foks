@@ -7,10 +7,10 @@
 // adding a device over chatd's wire. A chatd that is signed in vouches for
 // a chatd on an empty home (device_assist_* and device_login_*); each side
 // shows a code and the test carries one of them across, once in each
-// direction. With KB_BIN the second round is `kb device add` and
-// `kb login --with-device`.
+// direction. With KB_BIN the second round is `cfk device add` and
+// `cfk login --with-device`.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdDeviceAdd
 
 package cli
@@ -271,16 +271,16 @@ func TestChatdDeviceAdd(t *testing.T) {
 	noCodeInLog(t, homeB, onA.Code, onB.Code)
 
 	if kbBin == "" {
-		t.Log("KB_BIN is not set: the kb round is skipped")
+		t.Log("KB_BIN is not set: the cfk round is skipped")
 		return
 	}
 	out := kbRun(t, kbBin, b, "", "device", "ls")
-	t.Logf("kb device ls on the laptop:\n%s", out)
+	t.Logf("cfk device ls on the laptop:\n%s", out)
 	require.Contains(t, out, "desk")
 	require.Contains(t, out, "laptop")
 	require.Equal(t, 2, strings.Count(out, "computer"), "two devices: %s", out)
 
-	// Round 2, with kb: the new device (a tablet) types the laptop's code.
+	// Round 2, with cfk: the new device (a tablet) types the laptop's code.
 	cfgC := newTestAgent(t)
 	c := startChatdAt(t, cfgC.cfgFlags, t.TempDir())
 	add := exec.Command(kbBin, "--no-autostart", "device", "add")
@@ -300,12 +300,12 @@ func TestChatdDeviceAdd(t *testing.T) {
 	for code == "" {
 		line, err := lines.ReadString('\n')
 		seen.WriteString(line)
-		require.NoError(t, err, "kb device add ended early\nstdout: %s\nstderr: %s", seen.String(), addErr.String())
+		require.NoError(t, err, "cfk device add ended early\nstdout: %s\nstderr: %s", seen.String(), addErr.String())
 		if rest, ok := strings.CutPrefix(strings.TrimSpace(line), "This device's code:"); ok {
 			code = strings.TrimSpace(rest)
 		}
 	}
-	require.GreaterOrEqual(t, len(strings.Fields(code)), 4, "kb device add: %s", seen.String())
+	require.GreaterOrEqual(t, len(strings.Fields(code)), 4, "cfk device add: %s", seen.String())
 
 	// A wrong code first (asked again), then the right one. The wrong one
 	// is round 1's laptop code: a new device's, so not one that a new
@@ -313,7 +313,7 @@ func TestChatdDeviceAdd(t *testing.T) {
 	// accepted, see the cancelled login above.)
 	out, errOut, exit := kbRunCode(t, kbBin, c, onB.Code+"\n"+code+"\n", "login", alice, "--with-device",
 		"--server", string(vh.Addr), "--device", "tablet")
-	t.Logf("kb login --with-device (exit %d):\n%s\n%s", exit, out, errOut)
+	t.Logf("cfk login --with-device (exit %d):\n%s\n%s", exit, out, errOut)
 	require.Equal(t, 0, exit)
 	require.Contains(t, out, "This device's code: ")
 	require.Contains(t, errOut, "That code is not right")
@@ -325,14 +325,14 @@ func TestChatdDeviceAdd(t *testing.T) {
 	rest, err := io.ReadAll(lines)
 	require.NoError(t, err)
 	seen.Write(rest)
-	require.NoError(t, add.Wait(), "kb device add\nstdout: %s\nstderr: %s", seen.String(), addErr.String())
-	t.Logf("kb device add:\n%s", seen.String())
+	require.NoError(t, add.Wait(), "cfk device add\nstdout: %s\nstderr: %s", seen.String(), addErr.String())
+	t.Logf("cfk device add:\n%s", seen.String())
 	require.Contains(t, seen.String(), "Added the new device")
 
 	merklePoke(t)
 	merklePoke(t)
 	out = kbRun(t, kbBin, c, "", "device", "ls")
-	t.Logf("kb device ls on the tablet:\n%s", out)
+	t.Logf("cfk device ls on the tablet:\n%s", out)
 	for _, name := range []string{"desk", "laptop", "tablet"} {
 		require.Contains(t, out, name)
 	}
@@ -360,7 +360,7 @@ func TestChatdDeviceAdd(t *testing.T) {
 	require.True(t, first.AtBeginning, "the first page reaches the beginning")
 	require.ElementsMatch(t, []string{"written on the desk", "written on the laptop"}, wholeThread(c, team, deflt))
 	out = kbRun(t, kbBin, c, "", "chat", "read", teamName, "-n", "10", "--peek")
-	t.Logf("kb chat read on the tablet:\n%s", out)
+	t.Logf("cfk chat read on the tablet:\n%s", out)
 	require.Contains(t, out, "written on the laptop")
 	require.Contains(t, out, "written on the desk")
 }

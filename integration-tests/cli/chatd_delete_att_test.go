@@ -18,9 +18,9 @@
 //   - a message alice writes by hand naming bob's attachment unlinks
 //     nothing when she deletes it.
 //
-// Build chatd with test hooks, and kb:
+// Build chatd with test hooks, and cfk:
 //
-//	CHATD_TEST_BIN=<chatd.exe built with -tags chatdtesthooks> KB_BIN=<kb.exe> \
+//	CHATD_TEST_BIN=<chatd.exe built with -tags chatdtesthooks> KB_BIN=<cfk.exe> \
 //	    go test -tags chatfoks ./integration-tests/cli -run TestChatdDeletedAttachment -v
 
 package cli
@@ -292,9 +292,9 @@ func TestChatdDeletedAttachment(t *testing.T) {
 	require.True(t, os.IsNotExist(err), "bob's copy is still in his cache: %v", err)
 	// cara never fetched it.
 	requireGone(cara, cm, "This file was deleted.")
-	// kb says so too.
+	// cfk says so too.
 	out, errOut, code := kbRunCode(t, kbBin, r.bob, "", "chat", "download", teamName, bm.MsgID)
-	t.Logf("kb chat download of a deleted file: exit %d, out %q, err %q", code, out, errOut)
+	t.Logf("cfk chat download of a deleted file: exit %d, out %q, err %q", code, out, errOut)
 	require.NotEqual(t, 0, code)
 	require.Contains(t, errOut, "This file was deleted.")
 	// The space comes back with a collection pass, not before.

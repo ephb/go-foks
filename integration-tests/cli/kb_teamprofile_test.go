@@ -4,13 +4,13 @@
 // Licensed under the MIT License. See LICENSE in the project root for details.
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
-// drives a team's description and picture (WIRE.md "Team profile": `kb team
-// describe`, `avatar`, `show`) and `kb kvstore api` against real chatds on
+// drives a team's description and picture (WIRE.md "Team profile": `cfk team
+// describe`, `avatar`, `show`) and `cfk kvstore api` against real chatds on
 // the test server: an admin sets them, a member reads them and is refused
 // changing them, and someone outside the team is refused; then key-value
-// entries with revisions between two members. Build chatd and kb first:
+// entries with revisions between two members. Build chatd and cfk first:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLITeamProfileKvstore
 
 package cli
@@ -82,9 +82,9 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 	kbFails := func(c *chatdClient, code int, says string, args ...string) {
 		t.Helper()
 		out, errOut, got := kbRunCode(t, kbBin, c, "", args...)
-		require.Equal(t, code, got, "kb %v: stdout %q stderr %q", args, out, errOut)
-		require.Contains(t, errOut, says, "kb %v", args)
-		require.Empty(t, out, "kb %v printed before failing", args)
+		require.Equal(t, code, got, "cfk %v: stdout %q stderr %q", args, out, errOut)
+		require.Contains(t, errOut, says, "cfk %v", args)
+		require.Empty(t, out, "cfk %v printed before failing", args)
 	}
 
 	var created struct {
@@ -117,7 +117,7 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 		return s
 	}
 	s := show(r.alice)
-	t.Logf("alice: kb team show --json before: %+v", s)
+	t.Logf("alice: cfk team show --json before: %+v", s)
 	require.Equal(t, "", s.Description)
 	require.Nil(t, s.Avatar)
 	require.Equal(t, "owner", s.Role)
@@ -139,10 +139,10 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 	// --- the admin sets both ---
 
 	out := kb(r.alice, "team", "describe", team, "We", "build", "things.")
-	t.Logf("alice: kb team describe: %s", strings.TrimSpace(out))
+	t.Logf("alice: cfk team describe: %s", strings.TrimSpace(out))
 	require.Contains(t, out, "We build things.")
 	out = kb(r.alice, "team", "avatar", team, pngPath)
-	t.Logf("alice: kb team avatar: %s", strings.TrimSpace(out))
+	t.Logf("alice: cfk team avatar: %s", strings.TrimSpace(out))
 	require.Contains(t, out, "Set the picture of")
 	// Not a picture, by its content.
 	kbFails(r.alice, 1, "The picture must be a JPEG or PNG file", "team", "avatar", team, writeTemp(t, "notes.png", []byte("not a picture")))
@@ -151,19 +151,19 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 
 	require.Equal(t, "We build things.\n", kb(r.bob, "team", "describe", team))
 	s = show(r.bob)
-	t.Logf("bob: kb team show --json: %+v avatar %+v", s, s.Avatar)
+	t.Logf("bob: cfk team show --json: %+v avatar %+v", s, s.Avatar)
 	require.Equal(t, "We build things.", s.Description)
 	require.NotNil(t, s.Avatar)
 	require.Equal(t, "image/jpeg", s.Avatar.Mime)
 	require.Len(t, s.Avatar.Etag, 32)
 	require.Equal(t, "member", s.Role)
 	text := kb(r.bob, "team", "show", team)
-	t.Logf("bob: kb team show:\n%s", text)
+	t.Logf("bob: cfk team show:\n%s", text)
 	require.Contains(t, text, "description: We build things.")
 	require.Contains(t, text, "picture:     yes")
 
 	avatarPath := strings.TrimSpace(kb(r.bob, "team", "avatar", team))
-	t.Logf("bob: kb team avatar -> %s", avatarPath)
+	t.Logf("bob: cfk team avatar -> %s", avatarPath)
 	pic, err := os.ReadFile(avatarPath)
 	require.NoError(t, err)
 	require.Equal(t, s.Avatar.Size, int64(len(pic)))
@@ -222,7 +222,7 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 		merklePoke(t)
 		time.Sleep(500 * time.Millisecond)
 	}
-	t.Logf("bob: kb chat read:\n%s", read)
+	t.Logf("bob: cfk chat read:\n%s", read)
 	require.Contains(t, read, "changed the team's description")
 	require.Contains(t, read, "changed the team's picture")
 
@@ -244,10 +244,10 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 		{"team", "avatar", team, pngPath},
 	} {
 		out, errOut, code := kbRunCode(t, kbBin, dave, "", args...)
-		t.Logf("dave (not a member): kb %s -> exit %d: %s", strings.Join(args, " "), code, strings.TrimSpace(errOut))
-		require.Equal(t, 1, code, "kb %v", args)
+		t.Logf("dave (not a member): cfk %s -> exit %d: %s", strings.Join(args, " "), code, strings.TrimSpace(errOut))
+		require.Equal(t, 1, code, "cfk %v", args)
 		require.Empty(t, out)
-		require.Contains(t, errOut, "auth:", "kb %v", args)
+		require.Contains(t, errOut, "auth:", "cfk %v", args)
 	}
 	f = dave.call("team_avatar", map[string]any{"team": created.Team, "etag": s.Avatar.Etag})
 	require.False(t, f.OK, "dave got the picture with bob's etag")
@@ -272,9 +272,9 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 		req, err := json.Marshal(map[string]any{"method": method, "params": map[string]any{"options": options}})
 		require.NoError(t, err)
 		out, errOut, code := kbRunCode(t, kbBin, c, "", "kvstore", "api", "-m", string(req))
-		require.Equal(t, 0, code, "kb kvstore api %s: %s", req, errOut)
+		require.Equal(t, 0, code, "cfk kvstore api %s: %s", req, errOut)
 		var a kvAnswer
-		require.NoError(t, json.Unmarshal([]byte(out), &a), "kb kvstore api %s answered %q", req, out)
+		require.NoError(t, json.Unmarshal([]byte(out), &a), "cfk kvstore api %s answered %q", req, out)
 		return a
 	}
 	entry := func(extra map[string]any) map[string]any {
@@ -338,7 +338,7 @@ func TestKbCLITeamProfileKvstore(t *testing.T) {
 	a = api(r.alice, "list", map[string]any{"team": team})
 	require.Nil(t, a.Error, "%+v", a.Error)
 	require.Equal(t, []string{"bot state", "pw-manager"}, a.Result.Namespaces)
-	// The entries are files, as kb fs shows them.
+	// The entries are files, as cfk fs shows them.
 	require.Equal(t, "alta%2Fvista 100%25\ngeocities\n", kb(r.bob, "fs", "ls", "/team/"+team+"/kvstore/pw-manager"))
 
 	// del: a wrong revision, then the right one; then it is gone.

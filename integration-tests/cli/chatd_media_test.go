@@ -9,7 +9,7 @@
 // SSRF guard in the real binary, and the media cache (Mark-of-the-Web on
 // Windows, emptied on logout). No test here fetches a real site.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdMedia -v
 
 package cli
@@ -167,13 +167,13 @@ func (r *attRig) mediaLinkPreview(t *testing.T, team map[string]any) {
 	}
 	conv := r.aliceNm + "," + r.bobNm
 	read := r.kb(t, r.bob, "chat", "read", conv, "-n", "5", "--peek")
-	t.Logf("kb chat read:\n%s", read)
+	t.Logf("cfk chat read:\n%s", read)
 	require.Contains(t, read, "look https://example.com/post\n    [link: Example post — Example]")
 	out := r.kb(t, r.alice, "chat", "send", conv, "see http://127.0.0.1:1/x", "--preview")
-	t.Logf("kb chat send --preview: %s", out)
+	t.Logf("cfk chat send --preview: %s", out)
 	require.Contains(t, out, "No link preview")
 	out = r.kb(t, r.alice, "chat", "preview", "http://localhost:1/")
-	t.Logf("kb chat preview: %s", out)
+	t.Logf("cfk chat preview: %s", out)
 	require.Contains(t, out, "local network")
 }
 

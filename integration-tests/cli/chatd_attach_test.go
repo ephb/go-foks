@@ -10,7 +10,7 @@
 // after a restart. The KV refusals (not in the team, role too low, not
 // enabled) are in integration-tests/lib chatfoks_attach_test.go.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdAttachments -v
 
 package cli
@@ -406,22 +406,22 @@ func (r *attRig) attOffline(t *testing.T) {
 	require.Empty(t, lu.Uploads)
 }
 
-// attKb: the kb CLI's upload and download against bob's and alice's
+// attKb: the cfk CLI's upload and download against bob's and alice's
 // chatds (PLAN-chat 74).
 func (r *attRig) attKb(t *testing.T, team string) {
 	data := randomBytes(t, 1<<20+5)
 	src := writeTemp(t, "via-kb.bin", data)
-	out := r.kb(t, r.bob, "chat", "upload", team, src, "--caption", "from kb")
-	t.Logf("kb chat upload: %s", out)
+	out := r.kb(t, r.bob, "chat", "upload", team, src, "--caption", "from cfk")
+	t.Logf("cfk chat upload: %s", out)
 	merklePoke(t)
 	m := waitAttMsg(t, r.alice, map[string]any{"kind": "named", "value": team}, map[string]any{"kind": "default"}, "via-kb.bin")
-	require.Equal(t, "from kb", m.Body)
+	require.Equal(t, "from cfk", m.Body)
 	read := r.kb(t, r.alice, "chat", "read", team, "-n", "5", "--peek")
-	t.Logf("kb chat read:\n%s", read)
+	t.Logf("cfk chat read:\n%s", read)
 	require.Contains(t, read, "via-kb.bin")
 	dest := filepath.Join(t.TempDir(), "out.bin")
 	out = r.kb(t, r.alice, "chat", "download", team, m.MsgID, "-o", dest)
-	t.Logf("kb chat download: %s", out)
+	t.Logf("cfk chat download: %s", out)
 	got, err := os.ReadFile(dest)
 	require.NoError(t, err)
 	require.True(t, bytes.Equal(data, got))

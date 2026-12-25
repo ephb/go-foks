@@ -7,7 +7,7 @@
 // leaving a team over chatd's wire (PLAN-chat item 53, team_leave), and the
 // key rotation an admin's chatd does afterwards.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdTeamLeave
 
 package cli
@@ -114,7 +114,7 @@ func TestChatdTeamLeave(t *testing.T) {
 	// who is not the last owner can).
 	r.bob.drainEvents()
 	if r.kbBin != "" {
-		// Without --yes, kb asks for the team's name.
+		// Without --yes, cfk asks for the team's name.
 		out, errOut, code := kbRunEnv(t, r.kbBin, r.bob, nil, "wrong\n", "team", "leave", teamNm)
 		require.NotEqual(t, 0, code, "%s %s", out, errOut)
 		require.Contains(t, errOut, "still in it")

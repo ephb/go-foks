@@ -5,13 +5,13 @@
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
 // drives bot command adverts and custom team emoji (WIRE.md "Bot
-// commands", "Custom emoji") through `kb` against real chatds on the test
+// commands", "Custom emoji") through `cfk` against real chatds on the test
 // server: a member advertises commands and another member lists them, in a
 // team and in a DM; an admin adds an emoji and a member fetches the same
-// bytes; somebody who is not in the team is refused. Build chatd and kb
+// bytes; somebody who is not in the team is refused. Build chatd and cfk
 // first, then:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLICommandsEmoji
 
 package cli
@@ -56,11 +56,11 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 	kbFails := func(c *chatdClient, code int, says string, args ...string) {
 		t.Helper()
 		out, errOut, got := kbRunCode(t, kbBin, c, "", args...)
-		require.Equal(t, code, got, "kb %v: stdout %q stderr %q", args, out, errOut)
-		require.Contains(t, errOut, says, "kb %v", args)
-		require.Empty(t, out, "kb %v printed before failing", args)
+		require.Equal(t, code, got, "cfk %v: stdout %q stderr %q", args, out, errOut)
+		require.Contains(t, errOut, says, "cfk %v", args)
+		require.Empty(t, out, "cfk %v printed before failing", args)
 	}
-	// api runs one `kb chat api` request and returns its result.
+	// api runs one `cfk chat api` request and returns its result.
 	api := func(c *chatdClient, method string, options map[string]any) map[string]any {
 		t.Helper()
 		req, err := json.Marshal(map[string]any{"method": method, "params": map[string]any{"options": options}})
@@ -70,8 +70,8 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 			Result map[string]any `json:"result"`
 			Error  map[string]any `json:"error"`
 		}
-		require.NoError(t, json.Unmarshal([]byte(out), &answer), "kb chat api %s: %s", method, out)
-		require.Nil(t, answer.Error, "kb chat api %s: %s", method, out)
+		require.NoError(t, json.Unmarshal([]byte(out), &answer), "cfk chat api %s: %s", method, out)
+		require.Nil(t, answer.Error, "cfk chat api %s: %s", method, out)
 		return answer.Result
 	}
 	type command struct {
@@ -119,12 +119,12 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 	require.Empty(t, res)
 
 	got := commands(r.alice, team)
-	t.Logf("alice: kb chat commands --json: %+v", got)
+	t.Logf("alice: cfk chat commands --json: %+v", got)
 	require.Len(t, got, 2)
 	require.Equal(t, command{Name: "help", Description: "What I can do", Username: r.bobNm, Alias: "Helper"}, got[0])
 	require.Equal(t, command{Name: "weather", Description: "The weather now", Usage: "<city>", Username: r.bobNm, Alias: "Helper"}, got[1])
 	plain := kb(r.alice, "chat", "commands", team)
-	t.Logf("alice: kb chat commands:\n%s", plain)
+	t.Logf("alice: cfk chat commands:\n%s", plain)
 	require.Contains(t, plain, "!weather <city>  The weather now  [Helper ("+r.bobNm+")]")
 	// The keybase method lists the same.
 	listed := api(r.alice, "listcommands", map[string]any{"channel": map[string]any{"name": team, "members_type": "team"}})
@@ -151,7 +151,7 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 	require.Len(t, got, 2)
 	require.Equal(t, command{Name: "ping", Description: "Pong", Username: r.bobNm}, got[1])
 
-	// What kb has no place for is refused with a reason.
+	// What cfk has no place for is refused with a reason.
 	out := kb(r.bob, "chat", "api", "-m", `{"method":"advertisecommands","params":{"options":{"advertisements":[{"type":"public","commands":[{"name":"help"}]}]}}}`)
 	require.Contains(t, out, `"error"`)
 	require.Contains(t, out, "no place every user can read")
@@ -215,7 +215,7 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 	// A member can't add; an admin (alice owns the team) can.
 	kbFails(r.bob, 1, "auth: Only an admin or owner", "team", "emoji", "add", team, "party", redPath)
 	out = kb(r.alice, "team", "emoji", "add", team, ":party:", redPath)
-	t.Logf("alice: kb team emoji add: %s", strings.TrimSpace(out))
+	t.Logf("alice: cfk team emoji add: %s", strings.TrimSpace(out))
 	require.Contains(t, out, "Added :party: to "+team)
 	kbFails(r.alice, 1, "already an emoji :party:", "team", "emoji", "add", team, "party", bluePath)
 	kbFails(r.alice, 2, "standard emoji", "team", "emoji", "add", team, "tada", redPath)
@@ -223,7 +223,7 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 
 	// A member lists it and fetches the same bytes.
 	list := emojis(r.bob)
-	t.Logf("bob: kb team emoji ls --json: %+v", list)
+	t.Logf("bob: cfk team emoji ls --json: %+v", list)
 	require.Len(t, list, 1)
 	require.Equal(t, "party", list[0].Alias)
 	require.Equal(t, "image/png", list[0].Mime)
@@ -253,7 +253,7 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 	require.Equal(t, "party", *list[0].IsAliasOf)
 	require.Equal(t, list[1].Etag, list[0].Etag)
 	require.True(t, bytes.Equal(red, fetch(r.bob, "fiesta")))
-	t.Logf("bob: kb team emoji ls:\n%s", kb(r.bob, "team", "emoji", "ls", team))
+	t.Logf("bob: cfk team emoji ls:\n%s", kb(r.bob, "team", "emoji", "ls", team))
 	kbFails(r.bob, 1, "auth: Only an admin or owner", "team", "emoji", "alias", team, "mine", "party")
 	kbFails(r.bob, 1, "auth: Only an admin or owner", "team", "emoji", "rm", team, "party")
 
@@ -307,10 +307,10 @@ func TestKbCLICommandsEmoji(t *testing.T) {
 		{"team", "emoji", "rm", team, "party"},
 	} {
 		out, errOut, code := kbRunCode(t, kbBin, dave, "", args...)
-		t.Logf("dave (not a member): kb %s -> exit %d: %s", strings.Join(args, " "), code, strings.TrimSpace(errOut))
-		require.Equal(t, 1, code, "kb %v", args)
+		t.Logf("dave (not a member): cfk %s -> exit %d: %s", strings.Join(args, " "), code, strings.TrimSpace(errOut))
+		require.Equal(t, 1, code, "cfk %v", args)
 		require.Empty(t, out)
-		require.Contains(t, errOut, "auth:", "kb %v", args)
+		require.Contains(t, errOut, "auth:", "cfk %v", args)
 	}
 	_, err := os.Stat(daveOut)
 	require.True(t, os.IsNotExist(err), "a refused fetch left a file")

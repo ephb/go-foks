@@ -8,7 +8,7 @@
 // account's keys, a backup key, signing in on a fresh home with it,
 // revoking a device, and changing the passphrase.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdDevices
 
 package cli
@@ -204,7 +204,7 @@ func TestChatdDevices(t *testing.T) {
 		return
 	}
 	out := kbRun(t, kbBin, c2, "", "device", "ls")
-	t.Logf("kb device ls:\n%s", out)
+	t.Logf("cfk device ls:\n%s", out)
 	require.Contains(t, out, "laptop")
 	require.Contains(t, out, "this device")
 	require.Contains(t, out, "revoked")

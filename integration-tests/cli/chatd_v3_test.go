@@ -44,7 +44,7 @@ type chatdFrame struct {
 type chatdClient struct {
 	t      *testing.T
 	conn   net.Conn
-	// addr and tokenFile let other clients (the kb CLI) reach this chatd.
+	// addr and tokenFile let other clients (the cfk CLI) reach this chatd.
 	addr      string
 	tokenFile string
 	// signupPassphrase answers signup's passphrase prompts ("" = none).

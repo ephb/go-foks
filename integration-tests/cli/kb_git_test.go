@@ -4,13 +4,13 @@
 // Licensed under the MIT License. See LICENSE in the project root for details.
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
-// drives `kb git` and the real git binary (through kb as git-remote-foks,
+// drives `cfk git` and the real git binary (through cfk as git-remote-foks,
 // WIRE.md "Git") against real chatds on the test server: a team's
 // repository cloned, pushed to and pulled from by two members, a user's
-// own repository, and a non-member who is refused. Build chatd and kb
+// own repository, and a non-member who is refused. Build chatd and cfk
 // first, then:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLIGit
 
 package cli
@@ -47,22 +47,22 @@ func TestKbCLIGit(t *testing.T) {
 	kbFails := func(c *chatdClient, code int, says string, args ...string) {
 		t.Helper()
 		out, errOut, got := kbRunCode(t, kbBin, c, "", append([]string{"git"}, args...)...)
-		require.Equal(t, code, got, "kb git %v: stdout %q stderr %q", args, out, errOut)
-		require.Contains(t, errOut, says, "kb git %v", args)
-		require.Empty(t, out, "kb git %v printed before failing", args)
+		require.Equal(t, code, got, "cfk git %v: stdout %q stderr %q", args, out, errOut)
+		require.Contains(t, errOut, says, "cfk git %v", args)
+		require.Empty(t, out, "cfk git %v printed before failing", args)
 	}
 
-	// `kb git setup` makes the helper git looks for: kb under the name
+	// `cfk git setup` makes the helper git looks for: cfk under the name
 	// git-remote-foks, in a folder this test puts first on PATH.
 	helperDir := t.TempDir()
 	out := kb(r.alice, "setup", "--dir", helperDir)
-	t.Logf("kb git setup: %s", strings.TrimSpace(out))
+	t.Logf("cfk git setup: %s", strings.TrimSpace(out))
 	helper := "git-remote-foks"
 	if strings.HasSuffix(strings.ToLower(kbBin), ".exe") {
 		helper += ".exe"
 	}
 	_, err = os.Stat(filepath.Join(helperDir, helper))
-	require.NoError(t, err, "kb git setup made no helper")
+	require.NoError(t, err, "cfk git setup made no helper")
 
 	// git with nobody's own configuration, and the helper pointed at one
 	// user's chatd.
@@ -145,7 +145,7 @@ func TestKbCLIGit(t *testing.T) {
 	// store, which only an admin may.
 	kbFails(r.bob, 1, "auth: You can't change bobs", "create", "bobs", "--team", team)
 	out = kb(r.alice, "create", "Site", "--team", team)
-	t.Logf("kb git create:\n%s", out)
+	t.Logf("cfk git create:\n%s", out)
 	repos := list(r.alice, "--team", team)
 	require.Len(t, repos, 1)
 	require.Equal(t, "site", repos[0].Name)
@@ -153,7 +153,7 @@ func TestKbCLIGit(t *testing.T) {
 	url := repos[0].URL
 	require.Regexp(t, `^foks://[^/]+/t:[^/]+/site$`, url)
 	require.Contains(t, out, "Created "+url+"\n")
-	t.Logf("kb git ls:\n%s", kb(r.alice, "ls"))
+	t.Logf("cfk git ls:\n%s", kb(r.alice, "ls"))
 	kbFails(r.alice, 1, "already a repository named site", "create", "site", "--team", team)
 	// Once the team has one, every member can make and delete them.
 	kb(r.bob, "create", "bobs", "--team", team)
@@ -223,7 +223,7 @@ func TestKbCLIGit(t *testing.T) {
 	daveDir := filepath.Join(t.TempDir(), "site")
 	refused, code := git(dave, "dave", filepath.Dir(daveDir), "clone", url, daveDir)
 	require.NotEqual(t, 0, code, "someone outside the team cloned it:\n%s", refused)
-	require.Contains(t, refused, "kb: auth: You can't use "+url)
+	require.Contains(t, refused, "cfk: auth: You can't use "+url)
 	require.Contains(t, refused, "you aren't in this team")
 	_, err = os.Stat(filepath.Join(daveDir, "README.md"))
 	require.True(t, os.IsNotExist(err), "a refused clone left files")

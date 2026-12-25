@@ -8,14 +8,14 @@
 // two real chatds on the test server:
 //
 //   - reading a thread does not mark it read; `read_through` and a plain
-//     `kb chat read` do;
+//     `cfk chat read` do;
 //   - a system line typed by hand is plain text in the inbox;
 //   - a refused upload stores nothing;
-//   - `kb chat read -n 1` shows a message when the newest one is an edit.
+//   - `cfk chat read -n 1` shows a message when the newest one is an edit.
 //
-// Build chatd and kb first, then:
+// Build chatd and cfk first, then:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLIRealRun
 
 package cli
@@ -68,9 +68,9 @@ func (r *attRig) unreadStays(t *testing.T, c *chatdClient, want int, after strin
 	}
 }
 
-// realReadMarks: bob writes; alice's chatd answers get_thread_view, `kb
-// chat api` read with peek, `kb chat read --peek` and `kb chat api-listen`
-// style reads, and the inbox still says unread. A plain `kb chat read`
+// realReadMarks: bob writes; alice's chatd answers get_thread_view, `cfk
+// chat api` read with peek, `cfk chat read --peek` and `cfk chat api-listen`
+// style reads, and the inbox still says unread. A plain `cfk chat read`
 // marks it read, and so does `read_through` on the wire.
 func (r *attRig) realReadMarks(t *testing.T) {
 	kb := func(c *chatdClient, args ...string) string {
@@ -106,22 +106,22 @@ func (r *attRig) realReadMarks(t *testing.T) {
 	api := kb(r.alice, "chat", "api", "-m", `{"method":"read","params":{"options":{"channel":{"name":"`+
 		r.aliceNm+","+r.bobNm+`"},"pagination":{"num":50},"peek":true}}}`)
 	require.Contains(t, api, "one from bob", api)
-	r.unreadStays(t, r.alice, 1, "kb chat api read with peek")
+	r.unreadStays(t, r.alice, 1, "cfk chat api read with peek")
 
 	out := kb(r.alice, "chat", "read", toBob, "--peek")
 	require.Contains(t, out, "one from bob")
-	r.unreadStays(t, r.alice, 1, "kb chat read --peek")
+	r.unreadStays(t, r.alice, 1, "cfk chat read --peek")
 	ls := kb(r.alice, "chat", "ls")
-	t.Logf("kb chat ls while unread:\n%s", ls)
+	t.Logf("cfk chat ls while unread:\n%s", ls)
 
 	// A plain read is the user reading: it marks the conversation read.
 	out = kb(r.alice, "chat", "read", toBob)
 	require.Contains(t, out, "one from bob")
 	merklePoke(t)
-	row = r.dmRow(t, r.alice, "the DM as read after kb chat read", func(row m3InboxRow) bool { return row.Unread == 0 })
-	t.Logf("alice's inbox after kb chat read: unread %d", row.Unread)
+	row = r.dmRow(t, r.alice, "the DM as read after cfk chat read", func(row m3InboxRow) bool { return row.Unread == 0 })
+	t.Logf("alice's inbox after cfk chat read: unread %d", row.Unread)
 
-	// And read_through on the wire, as kb-gui sends it.
+	// And read_through on the wire, as chat-foks sends it.
 	kb(r.bob, "chat", "send", toAlice, "two from bob")
 	merklePoke(t)
 	r.dmRow(t, r.alice, "the second message as unread", func(row m3InboxRow) bool {
@@ -136,7 +136,7 @@ func (r *attRig) realReadMarks(t *testing.T) {
 	merklePoke(t)
 	r.dmRow(t, r.alice, "the DM as read after read_through", func(row m3InboxRow) bool { return row.Unread == 0 })
 
-	// kb chat api read without peek marks too (keybase's default).
+	// cfk chat api read without peek marks too (keybase's default).
 	kb(r.bob, "chat", "send", toAlice, "three from bob")
 	merklePoke(t)
 	r.dmRow(t, r.alice, "the third message as unread", func(row m3InboxRow) bool { return row.Unread == 1 })
@@ -144,7 +144,7 @@ func (r *attRig) realReadMarks(t *testing.T) {
 		r.aliceNm+","+r.bobNm+`"},"pagination":{"num":50}}}}`)
 	require.Contains(t, api, "three from bob", api)
 	merklePoke(t)
-	r.dmRow(t, r.alice, "the DM as read after kb chat api read", func(row m3InboxRow) bool { return row.Unread == 0 })
+	r.dmRow(t, r.alice, "the DM as read after cfk chat api read", func(row m3InboxRow) bool { return row.Unread == 0 })
 }
 
 // realForgedSystemLine: a body that looks like chatd's system line, typed
@@ -169,7 +169,7 @@ func (r *attRig) realForgedSystemLine(t *testing.T) {
 		t.Logf("inbox snippet of a forged system line in a DM: %q", *row.Snippet)
 		require.Equal(t, forged, *row.Snippet)
 		ls := kb(r.alice, "chat", "ls")
-		t.Logf("kb chat ls:\n%s", ls)
+		t.Logf("cfk chat ls:\n%s", ls)
 		require.NotContains(t, ls, "added everyone")
 		require.NotContains(t, ls, "added mallory")
 		require.NotContains(t, ls, ": added ")
@@ -211,8 +211,8 @@ func (r *attRig) realRefusedUpload(t *testing.T) {
 	fails := func(c *chatdClient, says string, args ...string) {
 		t.Helper()
 		out, errOut, code := kbRunCode(t, r.kbBin, c, "", append([]string{"fs"}, args...)...)
-		require.Equal(t, 1, code, "kb fs %v: stdout %q stderr %q", args, out, errOut)
-		require.Contains(t, errOut, says, "kb fs %v", args)
+		require.Equal(t, 1, code, "cfk fs %v: stdout %q stderr %q", args, out, errOut)
+		require.Contains(t, errOut, says, "cfk fs %v", args)
 	}
 	type usage struct {
 		Files uint64 `json:"files"`
@@ -249,7 +249,7 @@ func (r *attRig) realRefusedUpload(t *testing.T) {
 	require.Equal(t, before, after, "a refused upload was stored")
 	require.Equal(t, "shared/\n", fs(r.alice, "ls", root))
 
-	// A taken name (kb fs write -n: don't overwrite).
+	// A taken name (cfk fs write -n: don't overwrite).
 	held := randomBytes(t, 2<<20+9)
 	fs(r.bob, "write", writeTemp(t, "held.bin", held), root+"/shared/held.bin")
 	before = used(r.alice)
@@ -261,7 +261,7 @@ func (r *attRig) realRefusedUpload(t *testing.T) {
 }
 
 // realReadAfterEdit: the newest message of a conversation is an edit of
-// an older one; `kb chat read -n 1` still shows a message.
+// an older one; `cfk chat read -n 1` still shows a message.
 func (r *attRig) realReadAfterEdit(t *testing.T) {
 	kb := func(c *chatdClient, args ...string) string {
 		t.Helper()
@@ -302,7 +302,7 @@ func (r *attRig) realReadAfterEdit(t *testing.T) {
 	require.Equal(t, "edit", newest.Typ, "the newest message is the edit")
 
 	out := kb(r.alice, "chat", "read", teamNm, "-n", "1", "--peek")
-	t.Logf("kb chat read -n 1 with an edit as the newest message:\n%s", out)
+	t.Logf("cfk chat read -n 1 with an edit as the newest message:\n%s", out)
 	require.NotContains(t, out, "No messages")
 	require.Contains(t, out, "second")
 	require.NotContains(t, out, "first")
@@ -311,11 +311,11 @@ func (r *attRig) realReadAfterEdit(t *testing.T) {
 	require.Contains(t, out, "second")
 }
 
-// realStatus: online, `kb status` gives no reason. (The offline side needs
-// the server taken away; it is unit-tested in chatd, kb-core and kb.)
+// realStatus: online, `cfk status` gives no reason. (The offline side needs
+// the server taken away; it is unit-tested in chatd, kb-core and cfk.)
 func (r *attRig) realStatus(t *testing.T) {
 	out := kbRun(t, r.kbBin, r.alice, "", "status")
-	t.Logf("kb status:\n%s", out)
+	t.Logf("cfk status:\n%s", out)
 	require.Contains(t, out, "server:  online")
 	var st map[string]any
 	require.NoError(t, json.Unmarshal([]byte(kbRun(t, r.kbBin, r.alice, "", "status", "--json")), &st))

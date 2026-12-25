@@ -5,12 +5,12 @@
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
 // checks that removing things gives the space back once the server's KV
-// garbage collection has run: `kb fs rm`, a replaced file, and an
+// garbage collection has run: `cfk fs rm`, a replaced file, and an
 // attachment whose message its sender deleted (chatd unlinks its files).
 // The GC is off in the test server's config, so the test runs its passes
-// itself, as the kv_store server's loop would. Build chatd and kb first:
+// itself, as the kv_store server's loop would. Build chatd and cfk first:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLIFsFreesSpace
 
 package cli
@@ -63,7 +63,7 @@ func TestKbCLIFsFreesSpace(t *testing.T) {
 	time.Sleep(grace + time.Second)
 	gc(grace)
 
-	// --- kb fs rm ---
+	// --- cfk fs rm ---
 
 	before := usageOf(r.alice, "/private")
 	big := randomBytes(t, 5<<20+777)

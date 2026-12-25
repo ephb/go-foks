@@ -8,10 +8,10 @@
 // home) through the roadmap M3 additions to WIRE.md version 3. Run from a
 // chat-foks checkout (a prebuilt chatd saves ~2 minutes):
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdM3
 //
-// With KB_BIN set, the same scenario is also checked through the kb CLI.
+// With KB_BIN set, the same scenario is also checked through the cfk CLI.
 
 package cli
 
@@ -80,7 +80,7 @@ func newM3Rig(t *testing.T) *m3Rig {
 
 func (r *m3Rig) close() { r.stopPoke() }
 
-// kb runs the kb CLI against chatd c (KB_BIN must be set).
+// cfk runs the cfk CLI against chatd c (KB_BIN must be set).
 func (r *m3Rig) kb(t *testing.T, c *chatdClient, args ...string) string {
 	t.Helper()
 	return kbRun(t, r.kbBin, c, "", args...)
@@ -216,15 +216,15 @@ func (r *m3Rig) displayNames(t *testing.T) {
 	require.Equal(t, teamNm, *teamRow.TeamDisplay, "a named team is shown as created")
 
 	if r.kbBin == "" {
-		t.Log("KB_BIN not set: skipping the kb checks")
+		t.Log("KB_BIN not set: skipping the cfk checks")
 		return
 	}
 	out := r.kb(t, r.alice, "chat", "ls")
-	t.Logf("kb chat ls:\n%s", out)
+	t.Logf("cfk chat ls:\n%s", out)
 	require.Contains(t, out, "dm   "+r.aliceNm+","+r.bobNm, "a DM is listed as alice,Bob with display names")
 	require.Contains(t, out, "team "+teamNm)
 	out = r.kb(t, r.alice, "chat", "read", "@"+r.bobNm, "-n", "5")
-	require.Contains(t, out, r.bobNm+": hi Alice", "kb chat read @Bob: %s", out)
+	require.Contains(t, out, r.bobNm+": hi Alice", "cfk chat read @Bob: %s", out)
 }
 
 func findMsg(t *testing.T, msgs []m3Msg, pred func(m3Msg) bool) m3Msg {
@@ -322,10 +322,10 @@ func (r *m3Rig) typedMessages(t *testing.T) {
 	if r.kbBin == "" {
 		return
 	}
-	// kb shows the folded thread: the edit applied, the hijack ignored,
+	// cfk shows the folded thread: the edit applied, the hijack ignored,
 	// the delete, the reply quote; and no reaction (taken back).
 	out := r.kb(t, r.alice, "chat", "read", "@"+r.bobNm, "-n", "50", "--peek")
-	t.Logf("kb chat read:\n%s", out)
+	t.Logf("cfk chat read:\n%s", out)
 	require.Contains(t, out, "alice_"+r.rnd+": lunch at noon?\n")
 	require.Contains(t, out, "typo message (edited)")
 	require.Contains(t, out, ": (deleted)")
@@ -334,7 +334,7 @@ func (r *m3Rig) typedMessages(t *testing.T) {
 	require.NotContains(t, out, "hijacked")
 	require.NotContains(t, out, "👍")
 
-	// kb chat react / edit / delete, naming messages by number.
+	// cfk chat react / edit / delete, naming messages by number.
 	num := func(text string) string {
 		for _, line := range strings.Split(out, "\n") {
 			if strings.Contains(line, text) && strings.HasPrefix(line, "[") {
@@ -350,7 +350,7 @@ func (r *m3Rig) typedMessages(t *testing.T) {
 	r.kb(t, r.alice, "chat", "edit", "@"+r.bobNm, num("typo message"), "typo message, again")
 	merklePoke(t)
 	out = r.kb(t, r.alice, "chat", "read", "@"+r.bobNm, "-n", "50", "--peek")
-	t.Logf("kb chat read after kb commands:\n%s", out)
+	t.Logf("cfk chat read after cfk commands:\n%s", out)
 	require.Contains(t, out, "🎉 1 ("+r.bobNm+")")
 	require.Contains(t, out, "typo message, again (edited)")
 	require.Contains(t, out, "): see you")
@@ -363,7 +363,7 @@ func (r *m3Rig) typedMessages(t *testing.T) {
 	out = r.kb(t, r.alice, "chat", "read", "@"+r.bobNm, "-n", "50", "--peek")
 	require.NotContains(t, out, "🙏")
 
-	// kb chat api: reaction by message number, and read's shapes.
+	// cfk chat api: reaction by message number, and read's shapes.
 	api := r.kb(t, r.alice, "chat", "api", "-m", `{"method":"reaction","params":{"options":{"channel":{"name":"`+
 		r.aliceNm+","+r.bobNm+`"},"message_id":`+lunchNum+`,"message":{"body":":+1:"}}}}`)
 	require.Contains(t, api, `"message":"message sent"`, api)
@@ -503,19 +503,19 @@ func (r *m3Rig) channels(t *testing.T) {
 	r.kb(t, r.alice, "chat", "channel", "archive", teamNm, "bobs")
 	merklePoke(t)
 	out := r.kb(t, r.bob, "chat", "channel", "ls", teamNm)
-	t.Logf("kb chat channel ls:\n%s", out)
+	t.Logf("cfk chat channel ls:\n%s", out)
 	require.Contains(t, out, "#off-topic  anything goes")
 	require.Contains(t, out, "#design-2")
 	require.NotContains(t, out, "#bobs")
 	require.Contains(t, out, "(1 archived; --archived lists them)")
 	out = r.kb(t, r.bob, "chat", "channel", "ls", teamNm, "--archived")
 	require.Contains(t, out, "#bobs  [archived]")
-	// A member's rename fails with kb's hint (exit 1).
+	// A member's rename fails with cfk's hint (exit 1).
 	cmd := exec.Command(r.kbBin, "--no-autostart", "chat", "channel", "rename", teamNm, "off-topic", "mine")
 	cmd.Env = append(os.Environ(), "KB_CHATD_SOCKET=tcp://"+r.bob.addr, "KB_CHATD_TOKEN_FILE="+r.bob.tokenFile)
 	b, err := cmd.CombinedOutput()
 	require.Error(t, err)
-	t.Logf("kb rename as a member: %s", b)
+	t.Logf("cfk rename as a member: %s", b)
 	require.Contains(t, string(b), "only team admins")
 	r.kb(t, r.alice, "chat", "channel", "unarchive", teamNm, "bobs")
 }
@@ -553,7 +553,7 @@ func memberOf(c *chatdClient, team string) bool {
 
 // invitesAndJoins: alice invites, bob accepts (a join request), alice lists
 // and admits it over the wire; bob is then a member. A second round goes
-// through kb (team invite / accept / requests / admit --all).
+// through cfk (team invite / accept / requests / admit --all).
 func (r *m3Rig) invitesAndJoins(t *testing.T) {
 	teamNm := "Inv_" + r.rnd
 	var created struct {
@@ -623,10 +623,10 @@ func (r *m3Rig) invitesAndJoins(t *testing.T) {
 	merklePoke(t)
 	code := strings.TrimSpace(r.kb(t, r.alice, "team", "invite", team2))
 	out := r.kb(t, r.bob, "team", "accept", code)
-	require.Contains(t, out, "kb team admit")
+	require.Contains(t, out, "cfk team admit")
 	merklePoke(t)
 	out = r.kb(t, r.alice, "team", "requests", team2)
-	t.Logf("kb team requests:\n%s", out)
+	t.Logf("cfk team requests:\n%s", out)
 	require.Contains(t, out, r.bobNm+"\tuser\t")
 	out = r.kb(t, r.alice, "team", "admit", team2, "--all")
 	require.Contains(t, out, "Admitted "+r.bobNm+" to "+team2+".")

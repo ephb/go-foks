@@ -4,12 +4,12 @@
 // Licensed under the MIT License. See LICENSE in the project root for details.
 
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo. It
-// drives the kb CLI against two real chatds on the test server: a message
-// to a DM nobody opened yet, `kb chat dm` with a text in place of a name,
+// drives the cfk CLI against two real chatds on the test server: a message
+// to a DM nobody opened yet, `cfk chat dm` with a text in place of a name,
 // and exploding messages (WIRE.md "Exploding messages"). Build chatd and
-// kb first, then:
+// cfk first, then:
 //
-//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<kb.exe> go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> KB_BIN=<cfk.exe> go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestKbCLIExploding
 //
 // The shortest lifetime is 30 seconds. With a chatd built with
@@ -48,21 +48,21 @@ func TestKbCLIExploding(t *testing.T) {
 
 	// A user who does not exist: a clear error, nothing sent.
 	out, errOut, code := kbRunCode(t, kbBin, r.alice, "", "chat", "send", "@nobody_"+r.rnd, "hi")
-	t.Logf("kb chat send to a missing user: exit %d, stderr %q", code, errOut)
+	t.Logf("cfk chat send to a missing user: exit %d, stderr %q", code, errOut)
 	require.NotEqual(t, 0, code)
 	require.Empty(t, out)
 	require.Contains(t, errOut, "there is no DM with nobody_"+r.rnd+" yet")
 
-	// `kb chat dm bob "some text"`: the text is not a second user.
+	// `cfk chat dm bob "some text"`: the text is not a second user.
 	out, errOut, code = kbRunCode(t, kbBin, r.alice, "", "chat", "dm", r.bobNm, "hello there")
-	t.Logf("kb chat dm with a text: exit %d, stderr %q", code, errOut)
+	t.Logf("cfk chat dm with a text: exit %d, stderr %q", code, errOut)
 	require.Equal(t, 2, code)
 	require.Empty(t, out)
 	require.Contains(t, errOut, "use -m")
 
 	// The first message to bob opens the DM (it was "team not found").
 	out = kb(r.alice, "chat", "send", toBob, "hello", "bob")
-	t.Logf("kb chat send to a new DM: %s", out)
+	t.Logf("cfk chat send to a new DM: %s", out)
 	require.Contains(t, out, "Sent to ")
 	waitRead := func(c *chatdClient, conv, want string) string {
 		t.Helper()
@@ -70,7 +70,7 @@ func TestKbCLIExploding(t *testing.T) {
 		require.Eventually(t, func() bool {
 			got = kb(c, "chat", "read", conv, "--peek")
 			return strings.Contains(got, want)
-		}, 30*time.Second, 500*time.Millisecond, "kb chat read %s never showed %q; last:\n%s", conv, want, got)
+		}, 30*time.Second, 500*time.Millisecond, "cfk chat read %s never showed %q; last:\n%s", conv, want, got)
 		return got
 	}
 	waitRead(r.bob, toAlice, "hello bob")
@@ -82,16 +82,16 @@ func TestKbCLIExploding(t *testing.T) {
 	require.Contains(t, errOut, "from 30s to 7d")
 
 	out = kb(r.alice, "chat", "send", toBob, "--explode", "5m", "the code is 1234")
-	t.Logf("kb chat send --explode 5m:\n%s", out)
+	t.Logf("cfk chat send --explode 5m:\n%s", out)
 	require.Contains(t, out, "It explodes 5m after it is delivered")
 	require.Contains(t, out, "The server keeps an encrypted copy.")
 
 	read := waitRead(r.bob, toAlice, "the code is 1234")
-	t.Logf("bob's kb chat read:\n%s", read)
+	t.Logf("bob's cfk chat read:\n%s", read)
 	require.Regexp(t, `\(explodes in [45]m\): the code is 1234`, read)
 	// The inbox line never has the text.
 	ls := kb(r.bob, "chat", "ls")
-	t.Logf("bob's kb chat ls:\n%s", ls)
+	t.Logf("bob's cfk chat ls:\n%s", ls)
 	require.Contains(t, ls, "exploding message")
 	require.NotContains(t, ls, "1234")
 
@@ -125,7 +125,7 @@ func TestKbCLIExploding(t *testing.T) {
 	require.Equal(t, got.InsertTime+300_000, got.ExplodesAt)
 	require.False(t, got.Exploded)
 
-	// kb chat api: Keybase's field names.
+	// cfk chat api: Keybase's field names.
 	api := func(c *chatdClient, conv string) []map[string]any {
 		t.Helper()
 		req, err := json.Marshal(map[string]any{"method": "read", "params": map[string]any{"options": map[string]any{
@@ -153,7 +153,7 @@ func TestKbCLIExploding(t *testing.T) {
 			ephemeral = m
 		}
 	}
-	require.NotNil(t, ephemeral, "no is_ephemeral message in kb chat api read")
+	require.NotNil(t, ephemeral, "no is_ephemeral message in cfk chat api read")
 	require.EqualValues(t, got.ExplodesAt, ephemeral["e_time"])
 	require.Nil(t, ephemeral["is_ephemeral_expired"])
 
@@ -194,7 +194,7 @@ func TestKbCLIExploding(t *testing.T) {
 		require.Equal(t, exploded.InsertTime+3000, exploded.ExplodesAt)
 	}
 	read = kb(r.bob, "chat", "read", toAlice, "--peek")
-	t.Logf("bob's kb chat read after the time:\n%s", read)
+	t.Logf("bob's cfk chat read after the time:\n%s", read)
 	require.Contains(t, read, ": (exploded)")
 	require.NotContains(t, read, "gone in three seconds")
 	require.Contains(t, read, "the code is 1234", "the five-minute one is still there")
@@ -210,7 +210,7 @@ func TestKbCLIExploding(t *testing.T) {
 			require.Equal(t, map[string]any{"type": "none"}, m["content"])
 		}
 	}
-	require.Equal(t, 1, expired, "kb chat api read: one expired message")
+	require.Equal(t, 1, expired, "cfk chat api read: one expired message")
 	// No new edit of it.
 	var target string
 	{

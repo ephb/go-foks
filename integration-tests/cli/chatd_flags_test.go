@@ -8,10 +8,10 @@
 // rtSetChannelFlags) between real chatd processes. alice has two devices
 // (two chatds) and shares a team with bob.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdV3ChannelFlags
 //
-// With KB_BIN set, `kb chat mute|unmute|hide` and `kb chat ls` are checked
+// With KB_BIN set, `cfk chat mute|unmute|hide` and `cfk chat ls` are checked
 // too.
 
 package cli
@@ -131,7 +131,7 @@ func TestChatdV3ChannelFlags(t *testing.T) {
 	require.Equal(t, "set", setFlags(laptop, team, map[string]any{"muted": false}))
 	waitFlags(t, desk, teamNm, false, false, "unmuted on the laptop")
 
-	// A client that only writes the synced settings, as kb-gui does:
+	// A client that only writes the synced settings, as chat-foks does:
 	// chatd carries mute and hide over to the server's flags.
 	desk.ok("settings_set", map[string]any{"set": map[string]any{
 		"chat.conv." + chid + ".mute": true,
@@ -155,30 +155,30 @@ func TestChatdV3ChannelFlags(t *testing.T) {
 	t.Logf("a non-member's set_channel_flags: %+v", f.Error)
 
 	if r.kbBin == "" {
-		t.Log("KB_BIN is not set: kb chat mute/hide not checked")
+		t.Log("KB_BIN is not set: cfk chat mute/hide not checked")
 		return
 	}
 	teamArg := strings.ToLower(teamNm)
 
-	// kb on the desk mutes; the laptop's inbox and its `kb chat ls` show it.
+	// cfk on the desk mutes; the laptop's inbox and its `cfk chat ls` show it.
 	out := r.kb(t, desk, "chat", "mute", teamArg)
-	t.Logf("kb chat mute: %s", strings.TrimSpace(out))
+	t.Logf("cfk chat mute: %s", strings.TrimSpace(out))
 	require.Contains(t, out, "Muted")
-	waitFlags(t, laptop, teamNm, true, false, "kb chat mute on the desk")
+	waitFlags(t, laptop, teamNm, true, false, "cfk chat mute on the desk")
 	ls := r.kb(t, laptop, "chat", "ls")
-	t.Logf("kb chat ls on the laptop:\n%s", ls)
+	t.Logf("cfk chat ls on the laptop:\n%s", ls)
 	require.Contains(t, ls, "[muted]")
 
-	// kb on the laptop unmutes and hides.
+	// cfk on the laptop unmutes and hides.
 	r.kb(t, laptop, "chat", "unmute", teamArg)
-	waitFlags(t, desk, teamNm, false, false, "kb chat unmute on the laptop")
+	waitFlags(t, desk, teamNm, false, false, "cfk chat unmute on the laptop")
 	out = r.kb(t, laptop, "chat", "hide", teamArg)
 	require.Contains(t, out, "Hid")
-	waitFlags(t, desk, teamNm, false, true, "kb chat hide on the laptop")
+	waitFlags(t, desk, teamNm, false, true, "cfk chat hide on the laptop")
 	ls = r.kb(t, desk, "chat", "ls")
 	require.NotContains(t, strings.ToLower(ls), teamArg, "a hidden conversation is listed:\n%s", ls)
 	ls = r.kb(t, desk, "chat", "ls", "--all")
-	require.Contains(t, ls, "[hidden]", "kb chat ls --all:\n%s", ls)
+	require.Contains(t, ls, "[hidden]", "cfk chat ls --all:\n%s", ls)
 	r.kb(t, desk, "chat", "unhide", teamArg)
-	waitFlags(t, laptop, teamNm, false, false, "kb chat unhide on the desk")
+	waitFlags(t, laptop, teamNm, false, false, "cfk chat unhide on the desk")
 }

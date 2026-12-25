@@ -6,9 +6,9 @@
 // This file lives only in the ephb/go-foks fork, for the chat-foks repo:
 // bot tokens and removing an account from a device over chatd's wire
 // (WIRE.md "Bot tokens", "Removing an account from this device") and the
-// kb CLI on top of them.
+// cfk CLI on top of them.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run 'TestChatdV3BotToken|TestKbCLIForget'
 
 package cli
@@ -57,7 +57,7 @@ func filesHolding(t *testing.T, dir string, needle string) []string {
 	return hits
 }
 
-// kbRunEnv is kbRunCode with extra environment for kb.
+// kbRunEnv is kbRunCode with extra environment for cfk.
 func kbRunEnv(t *testing.T, bin string, c *chatdClient, env []string, stdin string, args ...string) (string, string, int) {
 	t.Helper()
 	cmd := exec.Command(bin, append([]string{"--no-autostart"}, args...)...)
@@ -73,7 +73,7 @@ func kbRunEnv(t *testing.T, bin string, c *chatdClient, env []string, stdin stri
 	code := 0
 	if err != nil {
 		exitErr, ok := err.(*exec.ExitError)
-		require.True(t, ok, "kb %v: %v", args, err)
+		require.True(t, ok, "cfk %v: %v", args, err)
 		code = exitErr.ExitCode()
 	}
 	return out.String(), errOut.String(), code
@@ -231,16 +231,16 @@ func TestChatdV3BotToken(t *testing.T) {
 
 	if kbBin != "" {
 		out := kbRun(t, kbBin, a, "", "device", "ls")
-		t.Logf("kb device ls:\n%s", out)
+		t.Logf("cfk device ls:\n%s", out)
 		require.Contains(t, out, tok.Name+"\tbot token\t")
-		// kb bot token new: the token once, with what to do with it.
+		// cfk bot token new: the token once, with what to do with it.
 		_, errOut, code := kbRunCode(t, kbBin, a, "", "bot", "token", "new", "--role", "member")
 		require.Equal(t, 1, code, "%s", errOut)
 		require.Contains(t, errOut, "owner token")
 		out = kbRun(t, kbBin, a, "", "bot", "token", "new")
-		t.Logf("kb bot token new:\n%s", out)
+		t.Logf("cfk bot token new:\n%s", out)
 		require.Contains(t, out, "keep it secret")
-		require.Contains(t, out, "kb login --bot-token --server "+tok.Host)
+		require.Contains(t, out, "cfk login --bot-token --server "+tok.Host)
 		var kbTok string
 		for _, line := range strings.Split(out, "\n") {
 			if s := strings.TrimSpace(line); len(strings.Split(s, ".")) == 2 && !strings.Contains(s, " ") && len(s) > 20 {
@@ -249,7 +249,7 @@ func TestChatdV3BotToken(t *testing.T) {
 		}
 		require.NotEmpty(t, kbTok, "no token in: %s", out)
 
-		// kb login --bot-token on a third home: from stdin, then from
+		// cfk login --bot-token on a third home: from stdin, then from
 		// KB_BOT_TOKEN; never as an argument.
 		cfg4 := newTestAgent(t)
 		home4 := t.TempDir()
@@ -271,12 +271,12 @@ func TestChatdV3BotToken(t *testing.T) {
 		out = kbRun(t, kbBin, k, "", "device", "ls")
 		require.Contains(t, out, tok.Name+"\tbot token\t")
 		require.Contains(t, out, "this device")
-		require.Empty(t, filesHolding(t, home4, secret), "kb or chatd wrote the token down")
+		require.Empty(t, filesHolding(t, home4, secret), "cfk or chatd wrote the token down")
 		k.stop()
 
 		// Revoke by name, as for any key.
 		out = kbRun(t, kbBin, a, "", "device", "revoke", tok.Name)
-		t.Logf("kb device revoke:\n%s", out)
+		t.Logf("cfk device revoke:\n%s", out)
 		require.Contains(t, out, "Revoked "+tok.Name+" (bot token)")
 	} else {
 		a.ok("revoke_device", map[string]any{"id": botKey.ID}, nil)
@@ -438,14 +438,14 @@ func TestChatdV3RemoveAccount(t *testing.T) {
 	require.Len(t, threadMsgs(d, team, defaultChannel()), 2)
 }
 
-// TestKbCLIForget: `kb logout --forget` against a real chatd. It refuses to
+// TestKbCLIForget: `cfk logout --forget` against a real chatd. It refuses to
 // lock an account out, asks for the username, names what can still sign
 // in, and afterwards the account is gone from that chatd while the other
 // device works.
 func TestKbCLIForget(t *testing.T) {
 	bin := os.Getenv("KB_BIN")
 	if bin == "" {
-		t.Skip("set KB_BIN to the kb CLI binary to run this test")
+		t.Skip("set KB_BIN to the cfk CLI binary to run this test")
 	}
 	stopper := runMerkleActivePoker(t)
 	defer stopper()
@@ -468,7 +468,7 @@ func TestKbCLIForget(t *testing.T) {
 	out, errOut, code := kbRunCode(t, bin, a, "", "logout", "--forget", "--yes")
 	require.Equal(t, 1, code, "%s%s", out, errOut)
 	require.Contains(t, errOut, "lock you out of the account for good")
-	require.Contains(t, errOut, "kb backup create")
+	require.Contains(t, errOut, "cfk backup create")
 	require.Equal(t, map[string]bool{alice: true}, a.localUsers())
 
 	var bkp struct {
@@ -489,7 +489,7 @@ func TestKbCLIForget(t *testing.T) {
 	// Not confirmed: nothing happens.
 	_, errOut, code = kbRunCode(t, bin, d, "someone_else\n", "logout", "--forget")
 	require.Equal(t, 2, code, "%s", errOut)
-	t.Logf("kb logout --forget asks:\n%s", errOut)
+	t.Logf("cfk logout --forget asks:\n%s", errOut)
 	require.Contains(t, errOut, "Remove "+alice+"@")
 	require.Contains(t, errOut, "The account stays on the server")
 	require.Contains(t, errOut, "Still able to sign in:")
@@ -501,15 +501,15 @@ func TestKbCLIForget(t *testing.T) {
 	// The username: removed.
 	out, errOut, code = kbRunCode(t, bin, d, alice+"\n", "logout", "--forget")
 	require.Equal(t, 0, code, "%s%s", out, errOut)
-	t.Logf("kb logout --forget:\n%s", out)
+	t.Logf("cfk logout --forget:\n%s", out)
 	require.Contains(t, out, "Removed "+alice+"@")
 	require.Contains(t, out, "still on the server")
-	require.Contains(t, out, "kb device revoke laptop")
+	require.Contains(t, out, "cfk device revoke laptop")
 	require.Empty(t, d.localUsers())
 	require.Nil(t, d.status().User)
 	out, _, code = kbRunCode(t, bin, d, "", "status")
-	require.Equal(t, 5, code, "kb status after --forget: %s", out)
-	require.Contains(t, out, "run `kb signup`")
+	require.Equal(t, 5, code, "cfk status after --forget: %s", out)
+	require.Contains(t, out, "run `cfk signup`")
 	_, _, code = kbRunCode(t, bin, d, "", "login", alice)
 	require.Equal(t, 1, code, "the forgotten account signs in")
 

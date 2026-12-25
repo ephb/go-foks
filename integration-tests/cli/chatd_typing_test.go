@@ -8,10 +8,10 @@
 // this fork's realtime server (rtSetTyping and the typing side of
 // rtPollInbox). alice and bob share a team; dave is in none.
 //
-//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<kb.exe>] go test -tags chatfoks \
+//	CHATD_TEST_BIN=<chatd.exe> [KB_BIN=<cfk.exe>] go test -tags chatfoks \
 //	    ./integration-tests/cli -run TestChatdV3Typing
 //
-// With KB_BIN set, `kb chat typing` and `kb chat listen --json` are checked
+// With KB_BIN set, `cfk chat typing` and `cfk chat listen --json` are checked
 // too.
 
 package cli
@@ -207,11 +207,11 @@ func TestChatdV3Typing(t *testing.T) {
 	noTyping(t, r.alice, 500*time.Millisecond, "a non-member's typing reached alice")
 
 	if r.kbBin == "" {
-		t.Log("KB_BIN is not set: the kb round is skipped")
+		t.Log("KB_BIN is not set: the cfk round is skipped")
 		return
 	}
 
-	// kb chat listen --json on bob's chatd prints the event; kb chat typing
+	// cfk chat listen --json on bob's chatd prints the event; cfk chat typing
 	// on alice's sends one.
 	listen := exec.Command(r.kbBin, "--no-autostart", "chat", "listen", "--json", "--once")
 	listen.Env = append(os.Environ(),
@@ -242,12 +242,12 @@ func TestChatdV3Typing(t *testing.T) {
 		for {
 			select {
 			case line, ok := <-lines:
-				require.True(t, ok, "kb chat listen ended before a %s line", typ)
+				require.True(t, ok, "cfk chat listen ended before a %s line", typ)
 				if line["type"] == typ {
 					return line
 				}
 			case <-deadline:
-				t.Fatalf("kb chat listen printed no %s line", typ)
+				t.Fatalf("cfk chat listen printed no %s line", typ)
 			}
 		}
 	}
